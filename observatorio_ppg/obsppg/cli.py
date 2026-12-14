@@ -135,8 +135,13 @@ def cmd_ingest_openalex(args: argparse.Namespace) -> int:
         c.abrir()
         try:
             n = c.ingerir()
+            baseline = c.completar_esperadas()
             c.fechar("ok")
             print(f"bibliometria gravada para {n} obra(s)")
+            print("citacoes esperadas: "
+                  f"{baseline['corpus']} do proprio corpus, "
+                  f"{baseline['coorte']} de coorte, "
+                  f"{baseline['sem_baseline']} sem baseline")
         except ErroDeFonte as err:
             c.fechar("erro", str(err))
             print(f"coleta interrompida: {err}", file=sys.stderr)
@@ -211,6 +216,69 @@ def cmd_export(args: argparse.Namespace) -> int:
                            inicio=inicio, fim=fim,
                            ciclo_qualis=args.qualis_ciclo, area_qualis=args.qualis_area)
     print(f"exportado para {destino}")
+    return 0
+
+
+def cmd_fwci(args: argparse.Namespace) -> int:
+    from .metrics.fwci import (
+        MINIMO_CONFIAVEL,
+        corpo_docente,
+        fwci_do_grupo,
+        fwci_do_pesquisador,
+    )
+
+    inicio, fim = (int(x) for x in args.periodo.split("-"))
+    with sessao() as s:
+        pessoas = corpo_docente(s, ppg=args.ppg, categoria=args.categoria)
+        if not pessoas:
+            print("nenhum docente na categoria pedida — o vinculo e a categoria "
+                  "vem da CAPES ou da secretaria, nunca do BrCris.\n"
+                  "rode `ingest capes` ou cadastre o vinculo antes.",
+                  file=sys.stderr)
+            return 2
+
+        print(f"FWCI equivalente OpenAlex · artigos {inicio}-{fim} · "
+              f"{args.categoria or 'todas as categorias'}\n")
+        print(f"{'docente':<42}{'n':>4}{'cob.':>7}{'FWCI':>7}"
+              f"{'IC95':>15}{'p50':>7}{'top10%':>8}")
+        print("-" * 90)
+        # Sem artigo normalizavel nao ha valor: imprimir 0,00 sugeriria impacto
+        # nulo medido, quando o que houve foi ausencia de medida.
+        def celula(valor, largura, sufixo="", casas=2):
+            if valor is None:
+                return f"{'—':>{largura + len(sufixo)}}"
+            return f"{valor:>{largura}.{casas}f}{sufixo}"
+
+        for pessoa in pessoas:
+            r = fwci_do_pesquisador(s, pessoa, inicio=inicio, fim=fim)
+            ic = f"{r.ic95[0]}–{r.ic95[1]}" if r.ic95 else "—"
+            marca = "" if r.confiavel else " *"
+            print(f"{pessoa.full_name[:40]:<42}{r.n_normalizaveis:>4}"
+                  f"{celula(r.cobertura, 6, '%', 0)}{celula(r.fwci, 7)}{ic:>15}"
+                  f"{celula(r.percentil_mediano, 6, '%', 0)}"
+                  f"{celula(r.pct_topo_10, 7, '%', 0)}{marca}")
+
+        grupo = fwci_do_grupo(s, pessoas, inicio=inicio, fim=fim)
+        print("-" * 90)
+        ic = (f"{grupo['ic95'][0]}–{grupo['ic95'][1]}" if grupo["ic95"] else "—")
+        print(f"{'conjunto (obra contada uma vez)':<42}"
+              f"{grupo['n_normalizaveis']:>4}{celula(grupo['cobertura'], 6, '%', 0)}"
+              f"{celula(grupo['fwci'], 7)}{ic:>15}"
+              f"{celula(grupo['percentil_mediano'], 6, '%', 0)}"
+              f"{celula(grupo['pct_topo_10'], 7, '%', 0)}")
+        print(f"\n{grupo['citacoes_observadas']} citacoes observadas contra "
+              f"{grupo['citacoes_esperadas']:.1f} esperadas · "
+              f"{grupo['obras_compartilhadas']} artigo(s) em coautoria interna "
+              f"contados uma vez\n"
+              f"media dos FWCI das obras: {grupo['fwci_medio_das_obras']} "
+              f"(informativa — o agregado valido e a razao de somas acima)\n"
+              f"* menos de {MINIMO_CONFIAVEL} artigos normalizaveis: o valor nao "
+              f"ordena docentes, leia junto com o IC")
+        fora = grupo["sem_fwci"] + grupo["sem_denominador"]
+        if fora:
+            print(f"{fora} artigo(s) do periodo ficaram fora: "
+                  f"{grupo['sem_fwci']} sem FWCI no OpenAlex, "
+                  f"{grupo['sem_denominador']} sem denominador.")
     return 0
 
 
@@ -304,6 +372,13 @@ def construir_parser() -> argparse.ArgumentParser:
     e.add_argument("--qualis-ciclo")
     e.add_argument("--qualis-area")
     e.set_defaults(func=cmd_export)
+
+    f = sub.add_parser("fwci", help="impacto normalizado por docente e do corpo permanente")
+    f.add_argument("--ppg", help="sigla do programa")
+    f.add_argument("--categoria", default="permanente",
+                   help="permanente|colaborador|visitante; vazio para todas")
+    f.add_argument("--periodo", default="2021-2024")
+    f.set_defaults(func=cmd_fwci)
 
     d = sub.add_parser("doctor", help="confere se as fontes respondem no contrato esperado")
     d.add_argument("--nome", default="Noeli Juarez Ferla",

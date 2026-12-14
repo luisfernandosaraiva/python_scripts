@@ -1,5 +1,5 @@
 {
- "gerado_em": "2026-09-11T00:07:16+00:00",
+ "gerado_em": "2026-12-14T13:06:36+00:00",
  "periodo": {
   "inicio": 2021,
   "fim": 2024
@@ -21,38 +21,94 @@
  ],
  "coletas": [
   {
+   "fonte": "openalex",
+   "status": "ok",
+   "inicio": "2026-12-14T13:06:36.278872+00:00",
+   "fim": "2026-12-14T13:06:36.289076+00:00",
+   "documentos": 1,
+   "erro": null
+  },
+  {
    "fonte": "capes_aberto",
    "status": "ok",
-   "inicio": "2026-09-11T00:07:16.791038+00:00",
-   "fim": "2026-09-11T00:07:16.798759+00:00",
+   "inicio": "2026-12-14T13:06:36.268738+00:00",
+   "fim": "2026-12-14T13:06:36.276830+00:00",
    "documentos": 1,
    "erro": null
   },
   {
    "fonte": "qualis",
    "status": "ok",
-   "inicio": "2026-09-11T00:07:16.785128+00:00",
-   "fim": "2026-09-11T00:07:16.790466+00:00",
+   "inicio": "2026-12-14T13:06:36.263125+00:00",
+   "fim": "2026-12-14T13:06:36.268280+00:00",
    "documentos": 1,
    "erro": null
   },
   {
    "fonte": "lattes_xml",
    "status": "ok",
-   "inicio": "2026-09-11T00:07:16.773279+00:00",
-   "fim": "2026-09-11T00:07:16.784730+00:00",
+   "inicio": "2026-12-14T13:06:36.252176+00:00",
+   "fim": "2026-12-14T13:06:36.262706+00:00",
    "documentos": 1,
    "erro": null
   },
   {
    "fonte": "brcris",
    "status": "ok",
-   "inicio": "2026-09-11T00:07:16.716170+00:00",
-   "fim": "2026-09-11T00:07:16.772500+00:00",
+   "inicio": "2026-12-14T13:06:36.190008+00:00",
+   "fim": "2026-12-14T13:06:36.251417+00:00",
    "documentos": 12,
    "erro": null
   }
  ],
+ "impacto": {
+  "PPGBIOTEC": {
+   "permanente": {
+    "n_obras": 3,
+    "n_normalizaveis": 1,
+    "cobertura": 33.3,
+    "sem_fwci": 2,
+    "sem_denominador": 0,
+    "citacoes_observadas": 21,
+    "citacoes_esperadas": 11.05,
+    "fwci": 1.9,
+    "ic95": null,
+    "fwci_medio_das_obras": 1.9,
+    "percentil_mediano": 99.0,
+    "pct_topo_10": 100.0,
+    "pct_topo_1": 0.0,
+    "confiavel": false,
+    "denominador_por_fonte": {
+     "razao": 1
+    },
+    "n_docentes": 2,
+    "obras_compartilhadas": 1,
+    "soma_das_fichas": 4
+   },
+   "todos": {
+    "n_obras": 3,
+    "n_normalizaveis": 1,
+    "cobertura": 33.3,
+    "sem_fwci": 2,
+    "sem_denominador": 0,
+    "citacoes_observadas": 21,
+    "citacoes_esperadas": 11.05,
+    "fwci": 1.9,
+    "ic95": null,
+    "fwci_medio_das_obras": 1.9,
+    "percentil_mediano": 99.0,
+    "pct_topo_10": 100.0,
+    "pct_topo_1": 0.0,
+    "confiavel": false,
+    "denominador_por_fonte": {
+     "razao": 1
+    },
+    "n_docentes": 2,
+    "obras_compartilhadas": 1,
+    "soma_das_fichas": 4
+   }
+  }
+ },
  "pesquisadores": [
   {
    "id": 1,
@@ -83,11 +139,30 @@
     },
     "patentes": 0,
     "software": 1,
-    "citacoes": 0,
+    "citacoes": 21,
     "pct_coautoria_estrangeira": 0.0,
     "periodicos_distintos": 2,
     "sem_doi_sem_periodico": 3,
     "ano_ambiguo": 1
+   },
+   "fwci": {
+    "n_obras": 3,
+    "n_normalizaveis": 1,
+    "cobertura": 33.3,
+    "sem_fwci": 2,
+    "sem_denominador": 0,
+    "citacoes_observadas": 21,
+    "citacoes_esperadas": 11.05,
+    "fwci": 1.9,
+    "ic95": null,
+    "fwci_medio_das_obras": 1.9,
+    "percentil_mediano": 99.0,
+    "pct_topo_10": 100.0,
+    "pct_topo_1": 0.0,
+    "confiavel": false,
+    "denominador_por_fonte": {
+     "razao": 1
+    }
    },
    "producao_por_ano": [
     {
@@ -158,6 +233,11 @@
      "periodico": null,
      "estrato": null,
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "lattes_xml"
     },
@@ -171,8 +251,13 @@
      "issn": "1156-5233",
      "periodico": "Journal of Medical Mycology",
      "estrato": "A2",
-     "citacoes": null,
-     "coautoria_estrangeira": null,
+     "citacoes": 21,
+     "fwci": 1.9,
+     "citacoes_esperadas": 11.052631578947368,
+     "percentil_normalizado": 0.99,
+     "topo_10": true,
+     "subcampo": "Biotecnologia aplicada",
+     "coautoria_estrangeira": false,
      "fonte": "brcris"
     },
     {
@@ -186,6 +271,11 @@
      "periodico": null,
      "estrato": "B4",
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "lattes_xml"
     },
@@ -200,6 +290,11 @@
      "periodico": "Revista Destaques Academicos",
      "estrato": null,
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "brcris"
     },
@@ -214,6 +309,11 @@
      "periodico": null,
      "estrato": null,
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "brcris"
     },
@@ -228,6 +328,11 @@
      "periodico": null,
      "estrato": null,
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "brcris"
     }
@@ -294,6 +399,23 @@
     "sem_doi_sem_periodico": 2,
     "ano_ambiguo": 1
    },
+   "fwci": {
+    "n_obras": 1,
+    "n_normalizaveis": 0,
+    "cobertura": 0.0,
+    "sem_fwci": 1,
+    "sem_denominador": 0,
+    "citacoes_observadas": 0,
+    "citacoes_esperadas": 0.0,
+    "fwci": null,
+    "ic95": null,
+    "fwci_medio_das_obras": null,
+    "percentil_mediano": null,
+    "pct_topo_10": null,
+    "pct_topo_1": null,
+    "confiavel": false,
+    "denominador_por_fonte": {}
+   },
    "producao_por_ano": [
     {
      "ano": 2021,
@@ -330,6 +452,11 @@
      "periodico": null,
      "estrato": null,
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "brcris"
     },
@@ -344,6 +471,11 @@
      "periodico": "Revista Destaques Academicos",
      "estrato": null,
      "citacoes": null,
+     "fwci": null,
+     "citacoes_esperadas": null,
+     "percentil_normalizado": null,
+     "topo_10": null,
+     "subcampo": null,
      "coautoria_estrangeira": null,
      "fonte": "brcris"
     }

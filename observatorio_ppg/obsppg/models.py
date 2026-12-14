@@ -236,12 +236,54 @@ class Bibliometrics(Base):
     openalex_id = Column(String(60), index=True)
     citacoes = Column(Integer)
     percentil_area = Column(Float)
+    # Normalizacao por campo. O OpenAlex publica o quociente (fwci) e o
+    # percentil normalizado, nunca o denominador; `citacoes_esperadas` e
+    # reconstruido, e `esperado_fonte` diz como, porque disso depende se a
+    # obra entra ou nao na razao de somas do FWCI agregado.
+    fwci = Column(Float)
+    percentil_normalizado = Column(Float)
+    topo_10 = Column(Boolean)
+    topo_1 = Column(Boolean)
+    citacoes_esperadas = Column(Float)
+    esperado_fonte = Column(String(10))  # razao|coorte
+    subcampo = Column(String(120))
+    subcampo_id = Column(String(40), index=True)
+    tipo_oa = Column(String(40))
     coautoria_estrangeira = Column(Boolean)
     paises = Column(String(300))
     fonte = Column(String(40))
     coletado_em = Column(DateTime, default=agora)
 
     work = relationship("Work", back_populates="bibliometria")
+
+    @property
+    def ano_da_obra(self) -> int | None:
+        """Ano da obra — a celula de baseline do FWCI e por ano de publicacao."""
+        return self.work.ano if self.work else None
+
+
+class FwciBaseline(Base):
+    """Citacoes esperadas por (subcampo, ano, tipo) — a ancora do FWCI.
+
+    Obra citada entrega o denominador exato por `citacoes / fwci`. Obra sem
+    citacao tem fwci igual a zero e nao entrega nada: a expectativa dela so vem
+    de uma coorte de irmas no mesmo subcampo, ano e tipo. Guardar a celula aqui
+    mantem o recalculo deterministico e deixa auditavel de onde veio cada
+    denominador.
+    """
+
+    __tablename__ = "fwci_baseline"
+    __table_args__ = (UniqueConstraint("subcampo_id", "ano", "tipo_oa"),)
+
+    id = Column(Integer, primary_key=True)
+    subcampo_id = Column(String(40), nullable=False)
+    subcampo = Column(String(120))
+    ano = Column(Integer, nullable=False)
+    tipo_oa = Column(String(40), nullable=False)
+    esperado = Column(Float, nullable=False)
+    n_amostra = Column(Integer, nullable=False)
+    fonte = Column(String(20), nullable=False)  # corpus|coorte
+    coletado_em = Column(DateTime, default=agora)
 
 
 class WorkMatchDecision(Base):

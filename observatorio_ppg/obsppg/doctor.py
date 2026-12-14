@@ -162,13 +162,61 @@ def checar_brcris(nome: str, api: BrCris | None = None) -> tuple[str, str]:
 
 
 def checar_openalex() -> tuple[str, str]:
+    api = ClienteHTTP(CONFIG.openalex_base)
     params: dict[str, Any] = {"per-page": 1}
     if CONFIG.contato:
         params["mailto"] = CONFIG.contato
-    dados = ClienteHTTP(CONFIG.openalex_base).get("/works", params=params)
+    dados = api.get("/works", params=params)
     n = (dados.get("meta") or {}).get("count")
     aviso = "" if CONFIG.contato else " · defina OBSPPG_CONTATO para o polite pool"
-    return OK, f"{n:,} obras indexadas{aviso}".replace(",", ".")
+    recado = f"{n:,} obras indexadas{aviso}".replace(",", ".")
+
+    # Contrato do FWCI. `fwci` e `citation_normalized_percentile` sao o que
+    # sustenta o painel de impacto; o filtro por subcampo e o que fecha o
+    # denominador das obras sem citacao. Se qualquer um dos tres sair do ar, o
+    # indicador cai em silencio — e silencio e' o que este check existe para evitar.
+    amostra: dict[str, Any] = {
+        "filter": "type:article,cited_by_count:>5,publication_year:2022",
+        "per-page": 5,
+    }
+    if CONFIG.contato:
+        amostra["mailto"] = CONFIG.contato
+    obras = api.get("/works", params=amostra).get("results", [])
+    com_fwci = [o for o in obras if o.get("fwci") is not None]
+    com_percentil = [o for o in obras
+                     if (o.get("citation_normalized_percentile") or {}).get("value")
+                     is not None]
+    if not com_fwci:
+        return ALERTA, (recado + "\n  nenhuma das 5 obras de amostra trouxe `fwci`: "
+                        "o painel de impacto fica vazio e o FWCI nao se calcula")
+
+    exemplo = com_fwci[0]
+    sub = ((exemplo.get("primary_topic") or {}).get("subfield") or {})
+    sub_id = (sub.get("id") or "").rstrip("/").split("/")
+    sub_curto = "/".join(sub_id[-2:]) if len(sub_id) >= 2 else ""
+    recado += (f"\n  fwci em {len(com_fwci)}/5 da amostra · percentil normalizado "
+               f"em {len(com_percentil)}/5")
+    if not sub_curto:
+        return ALERTA, recado + "\n  obra sem primary_topic.subfield: sem a celula "\
+            "(subcampo, ano, tipo) nao ha denominador para obra sem citacao"
+
+    coorte: dict[str, Any] = {
+        "filter": (f"primary_topic.subfield.id:{sub_curto},publication_year:2022,"
+                   "type:article,cited_by_count:>0"),
+        "per-page": 3,
+    }
+    if CONFIG.contato:
+        coorte["mailto"] = CONFIG.contato
+    try:
+        irmas = api.get("/works", params=coorte).get("results", [])
+    except Exception as err:  # noqa: BLE001 - o motivo importa mais que o tipo
+        return ALERTA, recado + f"\n  filtro por subcampo recusado ({err}): obra sem "\
+            "citacao fica sem denominador e some do indicador"
+    if not irmas:
+        return ALERTA, recado + f"\n  coorte vazia para {sub_curto}/2022: conferir o "\
+            "filtro primary_topic.subfield.id"
+    return OK, recado + f"\n  coorte de baseline respondeu ({sub_curto}: "\
+        f"{len(irmas)} obra(s) irmas)"
 
 
 def checar_crossref() -> tuple[str, str]:

@@ -23,10 +23,12 @@ from obsppg.db import criar_schema, sessao  # noqa: E402
 from obsppg.ingest.brcris import ConectorBrCris  # noqa: E402
 from obsppg.ingest.capes_open import ConectorCAPES  # noqa: E402
 from obsppg.ingest.lattes_xml import ConectorLattesXML  # noqa: E402
+from obsppg.ingest.openalex import ConectorOpenAlex  # noqa: E402
 from obsppg.ingest.qualis import ConectorQualis  # noqa: E402
 from obsppg.models import Faculty  # noqa: E402
 from obsppg.report.export import exportar  # noqa: E402
 from tests.fake_brcris import FakeBrCris  # noqa: E402
+from tests.fake_openalex import FakeOpenAlex  # noqa: E402
 
 FIXTURES = RAIZ / "tests" / "fixtures"
 
@@ -62,6 +64,20 @@ def main() -> int:
         cap.ingerir_vinculos(FIXTURES / "capes_exemplo.csv", sigla_ppg="PPGBIOTEC",
                              codigo_capes="42014018003P9")
         cap.fechar("ok")
+
+        # Bibliometria ficticia, so para a tela abrir com o painel de impacto.
+        # A forma da resposta e' a do /works de verdade; os numeros nao sao.
+        oa = ConectorOpenAlex(
+            s, raw_dir=tmp / "raw",
+            cliente=FakeOpenAlex(sintetico=True, anos={
+                o.doi: o.ano or 2022
+                for o in ConectorOpenAlex(s, cliente=FakeOpenAlex(),
+                                          raw_dir=tmp / "raw").obras_pendentes()
+                if o.doi}))
+        oa.abrir(exemplo=True)
+        oa.ingerir()
+        oa.completar_esperadas()
+        oa.fechar("ok")
 
         destino = RAIZ / "app" / "data.exemplo.json"
         exportar(s, destino, inicio=2021, fim=2024,

@@ -88,7 +88,7 @@ python -m obsppg ingest capes --file docentes_capes_2024.csv --ppg PPGBIOTEC
 python -m obsppg ingest qualis --file qualis_2017_2020.csv --ciclo 2017-2020 \
     --area BIOTECNOLOGIA
 
-# 5. citações e coautoria internacional, por DOI
+# 5. citações, coautoria internacional e FWCI, por DOI
 python -m obsppg ingest openalex
 
 # 6. resolver duplicatas e exportar para a tela
@@ -96,6 +96,9 @@ python -m obsppg resolve
 python -m obsppg export --periodo 2021-2024 \
     --qualis-ciclo 2017-2020 --qualis-area BIOTECNOLOGIA
 python -m obsppg status
+
+# 7. impacto normalizado por docente e do corpo permanente
+python -m obsppg fwci --ppg PPGBIOTEC --periodo 2021-2024
 ```
 
 `docentes.txt` é um nome por linha. **A lista tem de ser nominal**, da secretaria do
@@ -133,6 +136,56 @@ Duas regras que o código impõe, não sugere:
   esperando revisão humana.
 - **`score_component` existe no schema** para quando o índice for definido: cada
   ponto do IPD terá uma linha apontando o item, a regra, a fonte e o documento bruto.
+
+## FWCI: o que o motor calcula, e o que ele não é
+
+`python -m obsppg fwci` dá o impacto normalizado por docente e do corpo permanente
+a partir **dos artigos publicados**, e a mesma conta aparece na aba *Impacto
+normalizado* da ficha e no rodapé da visão de programa.
+
+**Não é o FWCI do Scopus.** O FWCI que a CAPES e o SciVal exibem é calculado dentro
+do Scopus, com as categorias ASJC e o acervo daquela base; não há como reproduzi-lo
+fora dela. O que se calcula aqui é o equivalente OpenAlex: mesma definição — citações
+observadas sobre as esperadas para obras do mesmo tipo, ano e subcampo —, outro
+universo de referência. O OpenAlex indexa mais obra sem citação, o que baixa a
+expectativa e tende a levantar o valor de quem é citado. Os dois números não se
+comparam entre si, e o relatório nunca deve chamar um de outro.
+
+**A agregação é razão de somas, não média de razões.** Somar os FWCI das obras e
+dividir pelo número delas dá o mesmo peso a um artigo de revisão em área muito citada
+e a uma nota em área pouco citada: um único artigo em subcampo de expectativa baixa
+basta para dobrar o indicador do docente. O motor soma as citações observadas e as
+esperadas e divide uma pela outra — é o que o SciVal faz — e mostra a média das
+razões ao lado, só para a diferença ficar visível.
+
+**O denominador é reconstruído.** O OpenAlex publica o quociente (`fwci`) e o
+percentil normalizado, nunca a expectativa. Para artigo citado ela sai exata de
+`citações ÷ fwci`; para artigo sem citação, em que `fwci` é zero, vem de uma coorte
+de irmãos no mesmo subcampo, ano e tipo. As células ficam em `fwci_baseline`, com
+`fonte` dizendo se vieram do próprio corpus ou de consulta, para o recálculo
+continuar determinístico e auditável.
+
+**No conjunto, a obra em coautoria interna conta uma vez.** No quadriênio do piloto,
+62 obras têm dois ou mais dos onze docentes como autores. Somar as fichas contaria
+cada uma delas duas vezes, no numerador e no denominador; `fwci_do_grupo` deduplica
+por obra, e a tela mostra `artigos distintos / autorias` para a diferença não ficar
+escondida.
+
+**O corpo permanente depende da categoria de vínculo**, que vem da CAPES ou da
+secretaria — nunca do BrCris. Sem `ingest capes` ou cadastro de vínculo, o comando
+sai com erro em vez de calcular sobre quem estiver no banco.
+
+**Duas ressalvas de leitura, que a tela repete:**
+
+* *A amostra tem viés para cima.* Só entra artigo com DOI que o OpenAlex conhece e
+  normaliza. 81,1% dos artigos do quadriênio têm DOI, e o que fica de fora costuma
+  ser de periódico de menor visibilidade. Por isso a cobertura é exibida junto do
+  valor, sempre.
+* *N pequeno não ordena ninguém.* Com 2 a 25 artigos por docente no quadriênio, o
+  valor individual é dominado por um ou dois artigos. Abaixo de 10 artigos
+  normalizados o motor marca o resultado e a tela avisa; o intervalo de confiança
+  sai de bootstrap com semente fixa, e o percentil mediano — ordinal, que não
+  explode — vem ao lado como leitura mais estável.
 
 ## O que ainda não existe, e por quê
 
@@ -198,12 +251,16 @@ sondagem eram 6 obras em 1.340; antes, sumiam.
 python -m unittest discover -s tests -t .
 ```
 
-14 testes, sem rede: identidade com zero à esquerda, obra em coautoria interna,
+37 testes, sem rede: identidade com zero à esquerda, obra em coautoria interna,
 ano ambíguo, raw idempotente, recoleta sem duplicar, XML completando o que faltava,
 Qualis e CAPES por chave correta, recusa de sobrescrever com vazio, fila de revisão
-humana, dedup de orientação entre fontes (nas duas ordens), exportação, e as três
+humana, dedup de orientação entre fontes (nas duas ordens), exportação, as três
 conferências de contrato do `doctor` (formato completo, campo essencial ausente,
-nome sem correspondência).
+nome sem correspondência) e o FWCI (denominador exato pela razão, célula vinda do
+próprio corpus sem ir à rede, coorte quando o corpus não cobre, razão de somas
+divergindo da média das razões, cobertura e N acompanhando o valor, intervalo
+determinístico, obra em coautoria interna contada uma vez, grupo sem categoria de
+vínculo recusado), além da migração de banco já existente.
 
 As fixtures usam pessoas e obras **fictícias** de propósito: fixture de teste não
 carrega registro de pesquisador real.
@@ -212,12 +269,16 @@ carrega registro de pesquisador real.
 
 - `http://localhost:8000/` — **interface do observatório**: busca, ficha do
   pesquisador (indicadores, produção por ano, produção bibliográfica, orientações,
-  produção técnica, cobertura e lacunas), visão do programa e procedência dos dados.
+  produção técnica, impacto normalizado, cobertura e lacunas), visão do programa —
+  com o FWCI do conjunto — e procedência dos dados.
 - `http://localhost:8000/diagnostico` — **painel do documento de decisão**, com as
   medições da sondagem de 09/09/2026.
 
 O período na barra superior filtra a tela. Quando ele difere do período exportado, a
-ficha diz `recalculado na tela` em vez de apresentar o número como oficial.
+ficha diz `recalculado na tela` em vez de apresentar o número como oficial. O FWCI
+acompanha o filtro pela mesma razão de somas do motor, porque o JSON leva o quociente
+e o denominador de cada artigo; o intervalo de confiança, não — ele sai do motor e só
+aparece no período exportado.
 
 ## LGPD
 

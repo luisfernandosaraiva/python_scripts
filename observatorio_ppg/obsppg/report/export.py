@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..config import CONFIG
+from ..metrics.fwci import artigos_do_periodo, corpo_docente, fwci_do_grupo, impacto
 from ..metrics.indicadores import (
     estrato_por_issn,
     indicadores_do_pesquisador,
@@ -70,6 +71,8 @@ def exportar(s: Session, destino: Path | None = None, *,
             "categoria": categoria,
             "nomes_citacao": [c.name for c in pessoa.citation_names],
             "indicadores": indicadores_do_pesquisador(s, pessoa, inicio=inicio, fim=fim),
+            "fwci": impacto(artigos_do_periodo(
+                obras, inicio=inicio, fim=fim)).como_dicionario(),
             "producao_por_ano": producao_por_ano(obras),
             "obras": [{
                 "id": o.id,
@@ -82,6 +85,16 @@ def exportar(s: Session, destino: Path | None = None, *,
                 "periodico": titulo_periodico(s, o),
                 "estrato": estratos.get(o.issn or ""),
                 "citacoes": o.bibliometria.citacoes if o.bibliometria else None,
+                # Quociente e denominador por obra: e' o que deixa a tela
+                # recalcular o FWCI da janela escolhida pela mesma razao de
+                # somas do motor, em vez de mostrar um agregado de outro periodo.
+                "fwci": o.bibliometria.fwci if o.bibliometria else None,
+                "citacoes_esperadas": (o.bibliometria.citacoes_esperadas
+                                       if o.bibliometria else None),
+                "percentil_normalizado": (o.bibliometria.percentil_normalizado
+                                          if o.bibliometria else None),
+                "topo_10": o.bibliometria.topo_10 if o.bibliometria else None,
+                "subcampo": o.bibliometria.subcampo if o.bibliometria else None,
                 "coautoria_estrangeira": (o.bibliometria.coautoria_estrangeira
                                           if o.bibliometria else None),
                 "fonte": o.fonte,
@@ -107,6 +120,20 @@ def exportar(s: Session, destino: Path | None = None, *,
         "documentos": r.n_documents, "erro": r.error,
     } for r in s.scalars(select(SyncRun).order_by(SyncRun.id.desc()).limit(30)).all()]
 
+    # Impacto normalizado do conjunto. Nao e a soma das fichas: a obra assinada
+    # por dois docentes do grupo entra uma vez so no numerador e no denominador.
+    impacto_por_ppg = {}
+    for programa in s.scalars(select(PPG).order_by(PPG.sigla)).all():
+        por_categoria = {}
+        for categoria in ("permanente", None):
+            pessoas = corpo_docente(s, ppg=programa.sigla, categoria=categoria)
+            if pessoas:
+                chave = categoria or "todos"
+                por_categoria[chave] = fwci_do_grupo(
+                    s, pessoas, inicio=inicio, fim=fim)
+        if por_categoria:
+            impacto_por_ppg[programa.sigla] = por_categoria
+
     dados = {
         "gerado_em": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "periodo": {"inicio": inicio, "fim": fim},
@@ -118,6 +145,7 @@ def exportar(s: Session, destino: Path | None = None, *,
             "n_docentes": len({m.faculty_id for m in p.memberships}),
         } for p in s.scalars(select(PPG).order_by(PPG.sigla)).all()],
         "coletas": coletas,
+        "impacto": impacto_por_ppg,
         "pesquisadores": pesquisadores,
     }
     destino.write_text(json.dumps(dados, ensure_ascii=False, indent=1), encoding="utf-8")

@@ -353,6 +353,127 @@ function medidor(rotulo, valor, total, obs) {
   return m;
 }
 
+const dec = (n, c = 2) => (n == null ? "—" : n.toFixed(c).replace(".", ","));
+
+/* Razao de somas, igual a do motor: soma das citacoes observadas sobre a soma
+   das esperadas. Media dos FWCI das obras fica so como contraste, porque e' o
+   erro mais comum ao agregar — um artigo em subcampo de expectativa baixa basta
+   para dobrar a media de razoes, e nao move a razao de somas. */
+function impactoDaTela(obras) {
+  const artigos = obras.filter((o) => o.tipo === "artigo");
+  const norm = artigos.filter((o) => o.fwci != null && o.citacoes_esperadas > 0);
+  const observadas = norm.reduce((a, o) => a + (o.citacoes || 0), 0);
+  const esperadas = norm.reduce((a, o) => a + o.citacoes_esperadas, 0);
+  const ps = norm.map((o) => o.percentil_normalizado)
+    .filter((v) => v != null).sort((a, b) => a - b);
+  const comMarca = norm.filter((o) => o.topo_10 != null);
+  return {
+    artigos: artigos.length,
+    n: norm.length,
+    cobertura: artigos.length ? (norm.length / artigos.length) * 100 : 0,
+    semFwci: artigos.filter((o) => o.fwci == null).length,
+    semDenominador: artigos.filter(
+      (o) => o.fwci != null && !(o.citacoes_esperadas > 0)).length,
+    observadas,
+    esperadas,
+    fwci: esperadas > 0 ? observadas / esperadas : null,
+    media: norm.length ? norm.reduce((a, o) => a + o.fwci, 0) / norm.length : null,
+    percentil: ps.length ? ps[Math.floor((ps.length - 1) / 2)] * 100 : null,
+    topo10: comMarca.length
+      ? (comMarca.filter((o) => o.topo_10).length / comMarca.length) * 100 : null,
+    obras: norm.slice().sort((a, b) => b.fwci - a.fwci),
+  };
+}
+
+function selo(imp, motor) {
+  const faixa = motor && motor.ic95 && periodoOficial()
+    ? `IC95% ${dec(motor.ic95[0])} – ${dec(motor.ic95[1])}`
+    : "intervalo só no período exportado";
+  const bloco = el("div", { className: "selo" }, [
+    el("p", { className: "v", textContent: dec(imp.fwci) }),
+    el("p", { className: "k", textContent: "FWCI · equivalente OpenAlex" }),
+    el("p", { className: "s", textContent: `${faixa} · 1,00 = média mundial` }),
+  ]);
+  if (imp.n && imp.n < 10) bloco.append(el("p", {
+    className: "ressalva",
+    textContent: `${imp.n} artigo(s) normalizados: o valor descreve estes artigos, `
+      + "não ordena docentes.",
+  }));
+  return bloco;
+}
+
+function abaImpacto(pessoa) {
+  const imp = impactoDaTela(noPeriodo(pessoa.obras));
+  if (!imp.artigos) {
+    return vazio("Sem artigos nesta janela. O FWCI só se calcula sobre artigo "
+      + "publicado em periódico.");
+  }
+
+  const tiles = [
+    [dec(imp.percentil, 1) === "—" ? "—" : pct(imp.percentil),
+      "percentil mediano na área", "ordinal: não explode com N pequeno"],
+    [imp.topo10 == null ? "—" : pct(imp.topo10), "no decil superior",
+      "entre os artigos normalizados"],
+    [`${num(imp.observadas)} / ${dec(imp.esperadas, 1)}`,
+      "citações observadas / esperadas", "o numerador e o denominador da razão"],
+    [dec(imp.media), "média dos FWCI das obras",
+      "contraste: agregação errada, mostrada de propósito"],
+  ];
+  const faixa = el("div", { className: "kpis" }, tiles.map(([v, k, s]) =>
+    el("div", { className: "kpi" }, [
+      el("p", { className: "v", textContent: v }),
+      el("p", { className: "k", textContent: k }),
+      el("p", { className: "s", textContent: s }),
+    ])));
+
+  const cobertura = el("div", { className: "medidores" }, [
+    medidor("Artigos com FWCI atribuído", imp.n, imp.artigos,
+      `${imp.semFwci} sem FWCI no OpenAlex · ${imp.semDenominador} sem denominador. `
+      + "Artigo fora da conta é artigo que o indicador não viu."),
+  ]);
+
+  const colunas = [
+    { rot: "Ano", num: true, render: (o) => `${o.ano ?? "—"}` },
+    { rot: "Artigo", cls: "tit", render: (o) => o.titulo },
+    { rot: "Subcampo", render: (o) => o.subcampo
+      || el("span", { className: "faltante", textContent: "sem subcampo" }) },
+    { rot: "Citações", num: true, render: (o) => num(o.citacoes) },
+    { rot: "Esperadas", num: true, render: (o) => dec(o.citacoes_esperadas, 1) },
+    { rot: "FWCI", num: true, render: (o) => el("b", { textContent: dec(o.fwci) }) },
+    { rot: "Percentil", num: true, render: (o) => (o.percentil_normalizado == null
+      ? "—" : pct(o.percentil_normalizado * 100)) },
+  ];
+
+  const nota = el("div", { className: "nota", style: "margin-top:18px" });
+  nota.append(
+    el("p", {}, [
+      el("b", { textContent: "Não é o FWCI do Scopus. " }),
+      "Mesma definição — citações observadas sobre as esperadas para obras do mesmo "
+      + "tipo, ano e subcampo —, outro universo de referência. O OpenAlex indexa mais "
+      + "obra sem citação, o que baixa a expectativa e tende a levantar o valor de "
+      + "quem é citado. Os dois números não se comparam entre si.",
+    ]),
+    el("p", { style: "margin-top:8px" }, [
+      el("b", { textContent: "A amostra tem viés para cima. " }),
+      "Só entra artigo com DOI que o OpenAlex conhece e normaliza. O artigo sem DOI "
+      + "costuma ser de periódico de menor visibilidade, e é justamente ele que fica "
+      + "fora — por isso a cobertura acima vale tanto quanto o valor.",
+    ]),
+    el("p", { style: "margin-top:8px" }, [
+      el("b", { textContent: "O denominador é reconstruído. " }),
+      "O OpenAlex publica o quociente, nunca a expectativa. Para artigo citado ela sai "
+      + "exata de citações ÷ FWCI; para artigo sem citação vem de uma coorte de "
+      + "irmãos no mesmo subcampo, ano e tipo.",
+    ]));
+
+  return el("div", {}, [
+    selo(imp, pessoa.fwci), faixa, cobertura,
+    el("h3", { className: "sub", textContent: "Artigo a artigo" }),
+    tabela(colunas, imp.obras, "Nenhum artigo normalizado nesta janela."),
+    nota,
+  ]);
+}
+
 function abaCobertura(pessoa, ind) {
   const total = ind.obras;
   const janela = noPeriodo(pessoa.obras);
@@ -385,6 +506,7 @@ function ficha() {
     ["producao", "Produção bibliográfica", noPeriodo(pessoa.obras).length],
     ["orientacoes", "Orientações", pessoa.orientacoes.length],
     ["tecnica", "Produção técnica", pessoa.tecnica.length],
+    ["impacto", "Impacto normalizado", null],
     ["cobertura", "Cobertura e lacunas", null],
   ];
   const barra = el("div", { className: "abas", role: "tablist" });
@@ -400,7 +522,8 @@ function ficha() {
   }
 
   const conteudo = { producao: abaProducao, orientacoes: abaOrientacoes,
-                     tecnica: abaTecnica, cobertura: abaCobertura };
+                     tecnica: abaTecnica, impacto: abaImpacto,
+                     cobertura: abaCobertura };
   const detalhe = el("section", { className: "secao" }, [
     barra, conteudo[estado.aba](pessoa, ind),
   ]);
@@ -465,6 +588,46 @@ function programa() {
     rank.append(linha);
   }
 
+  /* Impacto do conjunto. A obra assinada por dois docentes do grupo entra uma
+     vez so — `obras` ja vem deduplicada por id acima, e e' isso que separa o
+     indicador do programa da soma dos indicadores das fichas. */
+  const impGrupo = impactoDaTela(obras);
+  const porPpg = estado.dados.impacto || {};
+  const siglas = Object.keys(porPpg);
+  // Sem programa escolhido, so vale falar em "corpo permanente" se houver um
+  // unico programa exportado; com varios, o agregado seria de programas somados.
+  const sigla = estado.ppg || (siglas.length === 1 ? siglas[0] : "");
+  const doMotor = (porPpg[sigla] || {}).permanente || null;
+  const somaFichas = pessoas.reduce(
+    (acc, p) => acc + noPeriodo(p.obras).filter((o) => o.tipo === "artigo").length, 0);
+
+  const grupo = el("section", { className: "secao" }, [
+    el("div", { className: "secao-topo" }, [
+      el("h2", { textContent: "Impacto normalizado do conjunto" }),
+      el("p", { className: "nota",
+        textContent: doMotor
+          ? `Corpo permanente de ${sigla} exportado pelo motor: `
+            + `${doMotor.n_docentes} docente(s), ${doMotor.n_normalizaveis} artigo(s) `
+            + `normalizados, FWCI ${dec(doMotor.fwci)} no período exportado. `
+            + "O valor abaixo acompanha o filtro da tela."
+          : siglas.length
+            ? "Escolha um programa acima para ver o corpo permanente apurado pelo "
+              + "motor. O recorte abaixo é a lista filtrada, que pode somar programas."
+            : "Categoria de vínculo ainda não carregada: o recorte abaixo é a lista "
+              + "filtrada, não o corpo permanente. A categoria vem da CAPES ou da "
+              + "secretaria, nunca do BrCris." }),
+    ]),
+    selo(impGrupo, doMotor),
+    el("div", { className: "medidores" }, [
+      medidor("Artigos com FWCI atribuído", impGrupo.n, impGrupo.artigos,
+        `${impGrupo.semFwci} sem FWCI no OpenAlex · ${impGrupo.semDenominador} sem `
+        + "denominador."),
+      medidor("Artigos distintos sobre autorias", impGrupo.artigos, somaFichas,
+        `${somaFichas - impGrupo.artigos} artigo(s) em coautoria interna contam uma `
+        + "vez aqui e uma vez em cada ficha."),
+    ]),
+  ]);
+
   const composicao = el("div", { className: "legenda" });
   for (const [tipo, rotulo] of TIPOS) {
     if (!porTipo[tipo]) continue;
@@ -490,6 +653,7 @@ function programa() {
       ]),
       rank, composicao,
     ]),
+    grupo,
   ]);
 }
 

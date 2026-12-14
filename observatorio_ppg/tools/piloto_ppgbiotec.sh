@@ -79,4 +79,12 @@ python3 -m obsppg export --periodo "$PERIODO" \
 titulo "Situacao do banco"
 python3 -m obsppg status
 
+titulo "8. Impacto normalizado (FWCI equivalente OpenAlex)"
+# Depende da categoria de vinculo, que vem da CAPES ou da secretaria. Sem ela o
+# comando sai com erro em vez de calcular sobre quem estiver no banco — e e assim
+# que deve ser: FWCI de "corpo permanente" sem saber quem e permanente seria
+# numero inventado.
+python3 -m obsppg fwci --ppg "$PPG" --periodo "$PERIODO" || \
+    pulado "sem categoria de vinculo carregada — rode o passo da CAPES antes."
+
 printf '\nPronto. Abra a interface com:  python3 serve.py\n'
